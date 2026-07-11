@@ -1,0 +1,58 @@
+name: Build Cartões APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate the 500 European Portuguese audio clips
+        run: |
+          pip install edge-tts
+          python3 tools/generate_audio.py
+          echo "Clips generated: $(ls www/audio | wc -l)"
+          test "$(ls www/audio | wc -l)" -eq 500
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Create the Android project with Capacitor
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: Remove INTERNET permission (app is fully offline)
+        run: |
+          sed -i '/android.permission.INTERNET/d' android/app/src/main/AndroidManifest.xml
+          echo "Manifest permissions now:"
+          grep -c uses-permission android/app/src/main/AndroidManifest.xml || echo "0 permissions"
+
+      - name: Build the debug APK
+        run: cd android && ./gradlew assembleDebug --no-daemon
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cartoes-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 90
