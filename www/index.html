@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1E4E8C">
+<title>Cartões — European Portuguese</title>
+<style>
+  :root{
+    --porcelain:#FAFBFC; --wash:#EDF2F8; --cobalt:#1E4E8C; --deep:#143A6B;
+    --ink:#16283C; --soft:#5A6B80; --line:#D5DFEA; --tram:#E8A13C;
+    --again:#B4453B; --hard:#B07C2A; --good:#1E4E8C; --easy:#2E7D5B;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--porcelain);color:var(--ink);
+    font-family:-apple-system,Roboto,"Segoe UI","Helvetica Neue",sans-serif}
+  .display{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+  #app{max-width:560px;margin:0 auto;padding:0 16px 48px}
+  header{display:flex;align-items:baseline;justify-content:space-between;
+    padding:calc(20px + env(safe-area-inset-top)) 4px 16px;border-bottom:1px solid var(--line)}
+  h1{font-size:24px;font-weight:600;color:var(--deep);margin:0;letter-spacing:-0.01em}
+  .sub{font-size:11px;color:var(--soft);letter-spacing:.06em;text-transform:uppercase;margin-top:2px}
+  button{font-family:inherit;border:none;cursor:pointer;border-radius:10px;
+    font-size:15px;font-weight:600;padding:12px 18px;transition:transform .08s}
+  button:active{transform:scale(.97)}
+  .ghost{background:transparent;color:var(--cobalt);padding:6px 10px;font-size:14px}
+  .primary{background:var(--cobalt);color:#fff;box-shadow:0 3px 8px rgba(30,78,140,.3)}
+  .tile-btn{background:var(--wash);color:var(--deep)}
+  .stats{display:flex;justify-content:space-around;padding:22px 0 8px}
+  .stat{text-align:center;min-width:64px}
+  .stat b{display:block;font-size:28px;font-weight:600;line-height:1.1}
+  .stat span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin-top:4px;display:block}
+  .card{position:relative;background:#fff;border:1px solid var(--line);border-radius:16px;
+    padding:34px 24px;text-align:center;box-shadow:0 2px 10px rgba(20,58,107,.06)}
+  .corner{position:absolute;width:34px;height:34px;opacity:.9}
+  .corner.tl{top:10px;left:10px}.corner.br{bottom:10px;right:10px;transform:rotate(180deg)}
+  .row{display:flex;gap:10px;margin-top:14px}
+  .row>button{flex:1}
+  .grades{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .grades button{color:#fff;padding:12px 2px;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .grades small{font-size:11px;opacity:.85;font-weight:400}
+  .pt{font-size:32px;font-weight:600;color:var(--deep);line-height:1.25}
+  .speak{background:var(--wash);color:var(--cobalt);border-radius:50%;width:46px;height:46px;
+    padding:0;font-size:19px;flex-shrink:0;vertical-align:middle;margin-left:10px}
+  .note{margin-top:12px;font-size:13.5px;color:var(--soft);line-height:1.55;font-style:italic}
+  .divider{height:1px;background:var(--line);width:60px;margin:16px auto}
+  .listrow{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 14px;
+    display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:14px}
+  input,textarea{width:100%;font-family:inherit;font-size:15px;padding:12px 14px;border-radius:10px;
+    border:1px solid var(--line);background:#fff;color:var(--ink);outline:none;margin-top:6px}
+  label{font-size:13px;color:var(--soft);display:block;margin-top:12px}
+  pre{background:var(--wash);border-radius:8px;padding:10px 12px;font-size:12px;overflow-x:auto}
+  .muted{font-size:12.5px;color:var(--soft);line-height:1.6}
+  .warn{margin-top:12px;padding:10px 14px;background:#FBEDEA;border:1px solid var(--again);
+    border-radius:10px;font-size:13px;color:var(--again)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="deck.js"></script>
+<script>
+"use strict";
+/* ================= Cartões — offline EP flashcards =================
+   Audio: bundled files audio/0001.mp3 … one per deck card (index+1).
+   Fallback: device speechSynthesis, only if a file is missing.
+   Storage: localStorage (all data stays on this device).            */
+
+const DAY = 86400000;
+const KEY = "cartoes-v1";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d.getTime(); };
+
+/* ---------- cards ---------- */
+function seedCards() {
+  return window.DECK.map(([pt, en, note], i) => ({
+    id: "d" + i, pt, en, note: note || "",
+    audio: "audio/" + String(i + 1).padStart(4, "0") + ".mp3",
+    custom: false, state: "new", ease: 2.5, interval: 0, due: 0, reps: 0, lapses: 0
+  }));
+}
+function customCard(pt, en, note) {
+  return { id: "c_" + pt.toLowerCase() + "::" + en.toLowerCase(), pt, en, note: note || "",
+    audio: null, custom: true, state: "new", ease: 2.5, interval: 0, due: 0, reps: 0, lapses: 0 };
+}
+function grade(card, r) {
+  const c = Object.assign({}, card); c.reps++;
+  if (r === 0) { c.lapses++; c.ease = Math.max(1.3, c.ease - .2); c.interval = 0; c.due = today(); c.state = "review"; return c; }
+  if (r === 1) { c.ease = Math.max(1.3, c.ease - .15); c.interval = c.interval < 1 ? 1 : Math.max(c.interval + 1, Math.round(c.interval * 1.2)); }
+  else if (r === 2) { c.interval = c.interval < 1 ? 1 : Math.round(c.interval * c.ease); }
+  else { c.ease = Math.min(3, c.ease + .15); c.interval = c.interval < 1 ? 3 : Math.round(c.interval * c.ease * 1.3); }
+  c.interval = Math.min(c.interval, 365);
+  c.due = today() + c.interval * DAY; c.state = "review"; return c;
+}
+
+/* ---------- state ---------- */
+let S; // persisted
+let ui = { screen: "home", queue: [], flipped: false, done: 0, again: 0, importMsg: "" };
+
+function defaults() {
+  return { cards: seedCards(), streak: 0, lastStudyDay: 0, newDay: 0, newCount: 0,
+    totalReviews: 0, newPerDay: 8, autoSpeak: true };
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return defaults();
+    const saved = JSON.parse(raw);
+    if (!Array.isArray(saved.cards)) return defaults();
+    // merge any deck cards added in app updates, keep existing schedules
+    const have = new Set(saved.cards.map(c => c.id));
+    const adds = seedCards().filter(c => !have.has(c.id));
+    return Object.assign(defaults(), saved, { cards: saved.cards.concat(adds) });
+  } catch (e) { return defaults(); }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+/* ---------- audio: bundled files first, TTS fallback ---------- */
+let player = null;
+function speak(card) {
+  if (player) { player.pause(); player = null; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  const tts = () => {
+    if (!window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(card.pt.replace(/\s*\/\s*/g, ", ").replace(/…/g, ""));
+    u.lang = "pt-PT"; u.rate = .88; speechSynthesis.speak(u);
+  };
+  if (card.audio) {
+    player = new Audio(card.audio);
+    player.play().catch(tts);
+    player.onerror = tts;
+  } else tts();
+}
+
+/* ---------- derived ---------- */
+const dueCards = () => S.cards.filter(c => c.state === "review" && c.due <= today());
+const newCards = () => S.cards.filter(c => c.state === "new");
+const newBudget = () => S.newDay === today() ? Math.max(0, S.newPerDay - S.newCount) : S.newPerDay;
+const mastered = () => S.cards.filter(c => c.interval >= 21).length;
+const current = () => ui.queue.length ? S.cards.find(c => c.id === ui.queue[0]) : null;
+
+/* ---------- actions ---------- */
+function startSession() {
+  const q = dueCards().map(c => c.id).concat(newCards().slice(0, newBudget()).map(c => c.id));
+  if (!q.length) return;
+  for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+  ui = Object.assign(ui, { screen: "review", queue: q, flipped: false, done: 0, again: 0 });
+  render();
+  const c = current(); if (c && S.autoSpeak) speak(c);
+}
+function flip() { ui.flipped = !ui.flipped; render(); }
+function answer(r) {
+  const card = current(); if (!card) return;
+  const wasNew = card.state === "new";
+  const up = grade(card, r);
+  S.cards = S.cards.map(c => c.id === card.id ? up : c);
+  const t = today();
+  if (S.lastStudyDay !== t) { S.streak = S.lastStudyDay === t - DAY ? S.streak + 1 : 1; S.lastStudyDay = t; }
+  if (wasNew) { if (S.newDay !== t) { S.newDay = t; S.newCount = 0; } S.newCount++; }
+  S.totalReviews++;
+  ui.queue.shift(); if (r === 0) ui.queue.push(card.id);
+  ui.done++; if (r === 0) ui.again++;
+  ui.flipped = false;
+  if (!ui.queue.length) ui.screen = "done";
+  save(); render();
+  const c = current(); if (ui.screen === "review" && c && S.autoSpeak) speak(c);
+}
+function addCard() {
+  const pt = $("f-pt").value.trim(), en = $("f-en").value.trim(), note = $("f-note").value.trim();
+  if (!pt || !en) return;
+  const c = customCard(pt, en, note);
+  if (S.cards.some(x => x.id === c.id)) return;
+  S.cards.push(c); save(); go("browse");
+}
+function removeCard(id) { S.cards = S.cards.filter(c => c.id !== id); save(); render(); }
+function resetAll() { if (confirm("Reset ALL progress and remove custom cards?")) { S = defaults(); save(); go("home"); } }
+function parseImport(text) {
+  const rows = [];
+  for (let line of text.split("\n")) {
+    line = line.trim(); if (!line || line[0] === "#") continue;
+    let p;
+    if (line.includes("\t")) p = line.split("\t");
+    else if (line.includes(";")) p = line.split(";");
+    else if (line.includes("|")) p = line.split("|");
+    else { const i = line.indexOf(","); if (i < 0) continue;
+      const j = line.indexOf(",", i + 1);
+      p = j < 0 ? [line.slice(0, i), line.slice(i + 1)] : [line.slice(0, i), line.slice(i + 1, j), line.slice(j + 1)]; }
+    const [pt, en, note] = p.map(s => (s || "").trim());
+    if (pt && en) rows.push({ pt, en, note });
+  }
+  return rows;
+}
+function doImport() {
+  const rows = parseImport($("imp").value);
+  const have = new Set(S.cards.map(c => c.id));
+  let added = 0, skipped = 0;
+  for (const r of rows) {
+    const c = customCard(r.pt, r.en, r.note);
+    if (have.has(c.id)) { skipped++; continue; }
+    have.add(c.id); S.cards.push(c); added++;
+  }
+  save();
+  ui.importMsg = "Added " + added + (skipped ? ", skipped " + skipped + " duplicates" : "") +
+    ". Imported cards use the device voice (no bundled audio).";
+  if (added) $("imp").value = "";
+  render();
+}
+function toggleAuto() { S.autoSpeak = !S.autoSpeak; save(); render(); }
+function go(screen) { ui.screen = screen; ui.importMsg = ""; render(); }
+
+/* ---------- views ---------- */
+const corner = (cls) =>
+  '<svg class="corner ' + cls + '" viewBox="0 0 40 40" aria-hidden="true">' +
+  '<path d="M0 0 H40 V4 H4 V40 H0 Z" fill="#1E4E8C"/>' +
+  '<path d="M12 12 q10 0 10 10 q0 -10 10 -10 q-10 0 -10 -10 q0 10 -10 10Z" fill="#1E4E8C" opacity=".55"/>' +
+  '<circle cx="12" cy="12" r="2.4" fill="#E8A13C"/></svg>';
+const stat = (v, l, col) =>
+  '<div class="stat"><b class="display" style="color:' + (col || "var(--ink)") + '">' + v + "</b><span>" + l + "</span></div>";
+const head = () =>
+  '<header><div><h1 class="display">Cartões</h1><div class="sub">European Portuguese · daily review</div></div>' +
+  (ui.screen !== "home" ? '<button class="ghost" onclick="go(\'home\')">← Home</button>' : "") + "</header>";
+
+function render() {
+  const app = $("app");
+  let h = head();
+
+  if (ui.screen === "home") {
+    const total = dueCards().length + Math.min(newCards().length, newBudget());
+    h += '<div class="stats">' +
+      stat(S.streak, "day streak", S.streak > 0 ? "var(--tram)" : "var(--soft)") +
+      stat(dueCards().length, "due today") +
+      stat(Math.min(newCards().length, newBudget()), "new today") +
+      stat(mastered(), "mastered", "var(--easy)") + "</div>";
+    h += '<div class="card">' + corner("tl") + corner("br");
+    h += total
+      ? '<div class="display" style="font-size:21px">' + total + " card" + (total === 1 ? "" : "s") + " waiting</div>" +
+        '<div class="muted" style="margin-top:6px">' + dueCards().length + " reviews · " +
+        Math.min(newCards().length, newBudget()) + " new</div>" +
+        '<button class="primary" style="margin-top:20px;padding:14px 32px;font-size:16px" onclick="startSession()">Start today\u2019s session</button>'
+      : '<div class="display" style="font-size:21px;color:var(--easy)">Tudo feito! ✓</div>' +
+        '<div class="muted" style="margin-top:6px">Nothing due right now. Come back tomorrow.</div>';
+    h += "</div>";
+    h += '<div class="row"><button class="tile-btn" onclick="go(\'browse\')">Browse (' + S.cards.length + ")</button>" +
+      '<button class="tile-btn" onclick="go(\'add\')">+ Add</button>' +
+      '<button class="tile-btn" onclick="go(\'import\')">⇪ Import</button></div>';
+    h += '<div class="panel" style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
+      '<div><div style="font-size:14px;font-weight:600">🔊 Pronunciation</div>' +
+      '<div class="muted" style="margin-top:3px">500 European Portuguese voice clips are bundled — works fully offline. ' +
+      "Cards you add yourself fall back to the device voice.</div></div>" +
+      '<button class="' + (S.autoSpeak ? "primary" : "tile-btn") + '" style="font-size:12.5px;padding:9px 14px;flex-shrink:0" ' +
+      'onclick="toggleAuto()">' + (S.autoSpeak ? "Auto: on" : "Auto: off") + "</button></div>";
+    h += '<div class="muted" style="margin-top:20px;padding:0 4px"><strong style="color:var(--ink)">How it works.</strong> ' +
+      "Each card is scheduled individually: <em>Good</em> sends it further into the future, <em>Again</em> brings it back today. " +
+      "A few minutes a day is enough.</div>";
+  }
+
+  else if (ui.screen === "review") {
+    const c = current();
+    if (!c) { ui.screen = "done"; return render(); }
+    h += '<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--soft);padding:14px 4px 10px">' +
+      "<span>" + ui.queue.length + " left</span><span>" +
+      (c.state === "new" ? "new card" : "interval " + (c.interval || "<1") + "d") + "</span></div>";
+    h += '<div class="card" style="min-height:250px;display:flex;flex-direction:column;justify-content:center" onclick="flip()">' +
+      corner("tl") + corner("br") +
+      '<div><span class="pt display">' + esc(c.pt) + "</span>" +
+      '<button class="speak" onclick="event.stopPropagation();speakCurrent()" aria-label="Pronounce">🔊</button></div>';
+    h += ui.flipped
+      ? '<div class="divider"></div><div style="font-size:19px">' + esc(c.en) + "</div>" +
+        (c.note ? '<div class="note">' + esc(c.note) + "</div>" : "")
+      : '<div class="muted" style="margin-top:18px">tap to reveal</div>';
+    h += "</div>";
+    if (ui.flipped) {
+      const labels = [["Again", "var(--again)", "today"], ["Hard", "var(--hard)"], ["Good", "var(--good)"], ["Easy", "var(--easy)"]];
+      h += '<div class="grades">' + labels.map((L, i) =>
+        '<button style="background:' + L[1] + '" onclick="answer(' + i + ')">' + L[0] +
+        "<small>" + (i === 0 ? "today" : grade(c, i).interval + "d") + "</small></button>").join("") + "</div>";
+    } else {
+      h += '<button class="primary" style="width:100%;margin-top:14px;padding:14px" onclick="flip()">Show answer</button>';
+    }
+  }
+
+  else if (ui.screen === "done") {
+    h += '<div style="text-align:center;padding-top:40px">' +
+      '<div class="display" style="font-size:28px;color:var(--deep)">Sessão terminada!</div>' +
+      '<div class="muted" style="margin-top:12px;font-size:15px">' + ui.done + " answers · " + ui.again + " needed a retry</div>" +
+      (S.streak > 1 ? '<div style="margin-top:8px;color:var(--tram);font-weight:600">🔥 ' + S.streak + "-day streak</div>" : "") +
+      '<button class="primary" style="margin-top:26px" onclick="go(\'home\')">Back to home</button></div>';
+  }
+
+  else if (ui.screen === "browse") {
+    const sorted = S.cards.slice().sort((a, b) =>
+      (a.state === "new" ? 1 : 0) - (b.state === "new" ? 1 : 0) || a.due - b.due);
+    h += '<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 2px 10px">' +
+      '<span class="muted">' + S.cards.length + " cards · " + mastered() + " mastered</span>" +
+      '<button class="ghost" style="color:var(--again);font-size:12.5px" onclick="resetAll()">Reset all</button></div>';
+    h += sorted.map(c => {
+      const d = c.state === "new" ? "new" :
+        (c.due <= today() ? "due now" : "in " + Math.round((c.due - today()) / DAY) + "d");
+      return '<div class="listrow"><div style="flex:1;min-width:0">' +
+        '<div class="display" style="font-size:16px;color:var(--deep)">' + esc(c.pt) + "</div>" +
+        '<div class="muted">' + esc(c.en) + "</div></div>" +
+        '<button class="ghost" style="font-size:16px;padding:4px 6px" onclick="speakId(\'' + c.id + '\')">🔊</button>' +
+        '<span style="font-size:11.5px;color:' + (c.state === "new" ? "var(--tram)" : "var(--soft)") + ';white-space:nowrap">' + d + "</span>" +
+        (c.custom ? '<button class="ghost" style="color:var(--again);padding:4px 6px" onclick="removeCard(\'' + c.id + '\')">✕</button>' : "") +
+        "</div>";
+    }).join("");
+  }
+
+  else if (ui.screen === "add") {
+    h += '<div class="display" style="font-size:21px;color:var(--deep);padding-top:18px">Add a card</div>' +
+      '<label>Portuguese (front)<input id="f-pt" placeholder="a livraria"></label>' +
+      '<label>English (back)<input id="f-en" placeholder="bookshop"></label>' +
+      '<label>Note (optional)<textarea id="f-note" rows="3" placeholder="Not to be confused with biblioteca (library)."></textarea></label>' +
+      '<button class="primary" style="width:100%;margin-top:16px;padding:13px" onclick="addCard()">Save card</button>' +
+      '<div class="muted" style="margin-top:10px">Your own cards use the device voice for audio.</div>';
+  }
+
+  else if (ui.screen === "import") {
+    h += '<div class="display" style="font-size:21px;color:var(--deep);padding-top:18px">Bulk import</div>' +
+      '<div class="muted" style="margin-top:8px">One card per line: <strong style="color:var(--ink)">Portuguese ; English ; note</strong>' +
+      " (semicolon, tab or | as separator; note optional; # lines ignored; duplicates skipped).</div>" +
+      "<pre>a livraria ; bookshop ; not biblioteca\no guarda-chuva ; umbrella</pre>" +
+      '<textarea id="imp" rows="8" placeholder="Paste your word list here…"></textarea>' +
+      (ui.importMsg ? '<div class="muted" style="margin-top:8px">' + esc(ui.importMsg) + "</div>" : "") +
+      '<button class="primary" style="width:100%;margin-top:12px;padding:13px" onclick="doImport()">Import</button>';
+  }
+
+  app.innerHTML = h;
+}
+function speakCurrent() { const c = current(); if (c) speak(c); }
+function speakId(id) { const c = S.cards.find(x => x.id === id); if (c) speak(c); }
+
+S = load(); save(); render();
+</script>
+</body>
+</html>
