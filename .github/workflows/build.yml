@@ -1,5 +1,6 @@
 name: Build Cartões APK
 
+# Runs automatically on every push to main, or manually from the Actions tab.
 on:
   push:
     branches: [main, master]
@@ -17,12 +18,14 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Generate the 500 European Portuguese audio clips
+      - name: Generate the European Portuguese audio clips
         run: |
           pip install edge-tts
           python3 tools/generate_audio.py
-          echo "Clips generated: $(ls www/audio | wc -l)"
-          test "$(ls www/audio | wc -l)" -eq 500
+          EXPECTED=$(python3 -c "import json;t=open('www/deck.js',encoding='utf-8').read();print(len(json.loads(t[t.index('=')+1:].strip().rstrip(';'))))")
+          GOT=$(ls www/audio | wc -l)
+          echo "Deck cards: $EXPECTED — clips generated: $GOT"
+          test "$GOT" -eq "$EXPECTED"
 
       - name: Set up Node
         uses: actions/setup-node@v4
