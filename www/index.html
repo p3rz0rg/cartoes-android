@@ -174,7 +174,7 @@ function addCard() {
   if (S.cards.some(x => x.id === c.id)) return;
   S.cards.push(c); save(); go("browse");
 }
-function removeCard(id) { S.cards = S.cards.filter(c => c.id !== id); save(); render(); }
+function removeIdx(i) { if (S.cards[i]) { S.cards.splice(i, 1); save(); render(); } }
 function resetAll() { if (confirm("Reset ALL progress and remove custom cards?")) { S = defaults(); save(); go("home"); } }
 function parseImport(text) {
   const rows = [];
@@ -301,9 +301,9 @@ function render() {
       return '<div class="listrow"><div style="flex:1;min-width:0">' +
         '<div class="display" style="font-size:16px;color:var(--deep)">' + esc(c.pt) + "</div>" +
         '<div class="muted">' + esc(c.en) + "</div></div>" +
-        '<button class="ghost" style="font-size:16px;padding:4px 6px" onclick="speakId(\'' + c.id + '\')">🔊</button>' +
+        '<button class="ghost" style="font-size:16px;padding:4px 6px" onclick="speakIdx(' + S.cards.indexOf(c) + ')">🔊</button>' +
         '<span style="font-size:11.5px;color:' + (c.state === "new" ? "var(--tram)" : "var(--soft)") + ';white-space:nowrap">' + d + "</span>" +
-        (c.custom ? '<button class="ghost" style="color:var(--again);padding:4px 6px" onclick="removeCard(\'' + c.id + '\')">✕</button>' : "") +
+        (c.custom ? '<button class="ghost" style="color:var(--again);padding:4px 6px" onclick="removeIdx(' + S.cards.indexOf(c) + ')">✕</button>' : "") +
         "</div>";
     }).join("");
   }
@@ -330,7 +330,7 @@ function render() {
   app.innerHTML = h;
 }
 function speakCurrent() { const c = current(); if (c) speak(c); }
-function speakId(id) { const c = S.cards.find(x => x.id === id); if (c) speak(c); }
+function speakIdx(i) { const c = S.cards[i]; if (c) speak(c); }
 
 S = load(); save(); render();
 </script>
