@@ -1,6 +1,6 @@
-# Cartões — European Portuguese flashcards (Android, fully offline)
+# Cartões EU — European Portuguese flashcards (Android, fully offline)
 
-500 curated EP cards with spaced repetition and **bundled native-quality audio**
+620 curated European Portuguese cards (500 words + 120 everyday conversational sentences) with spaced repetition and **bundled native-quality audio**
 — no dependence on the phone's TTS engine, no internet needed after install.
 
 ## What's in the box

@@ -1,8 +1,8 @@
 {
-  "name": "cartoes",
+  "name": "cartoes-eu",
   "version": "1.0.0",
   "private": true,
-  "description": "Cartões — offline European Portuguese flashcards with bundled native audio",
+  "description": "Cartões EU — offline European Portuguese flashcards with bundled native audio",
   "dependencies": {
     "@capacitor/android": "^6.1.0",
     "@capacitor/core": "^6.1.0"
